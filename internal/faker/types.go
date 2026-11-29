@@ -73,12 +73,13 @@ type config struct {
 }
 
 type tuiFakeDataEntry struct {
-	Selector        string   // e.g. "public.users.email"
-	Display         string   // human-readable label
-	TypeName        string   // PostgreSQL data type
-	FunctionName    string   // gofakeit lookup name
-	FunctionDisplay string   // human-readable function name
-	FunctionParams  []string // optional parameters
+	Schema, Table, Column string
+	Selector              string   // e.g. "public.users.email"
+	Display               string   // human-readable label
+	TypeName              string   // PostgreSQL data type
+	FunctionName          string   // gofakeit lookup name
+	FunctionDisplay       string   // human-readable function name
+	FunctionParams        []string // optional parameters
 }
 
 type fakeFunctionOption struct {

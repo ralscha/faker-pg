@@ -2,6 +2,7 @@ package faker
 
 import (
 	"context"
+	"encoding/csv"
 	"fmt"
 	"strconv"
 	"strings"
@@ -448,8 +449,18 @@ func (m tuiModel) fakeDataView() string {
 
 	var b strings.Builder
 	b.WriteString(m.fakeDataTable.View())
+	if cursor := m.fakeDataTable.Cursor(); cursor >= 0 && cursor < len(m.fakeDataEntries) {
+		selected := m.fakeDataEntries[cursor]
+		unmapped := 0
+		for _, entry := range m.fakeDataEntries {
+			if entry.Schema == selected.Schema && entry.Table == selected.Table && entry.FunctionName == "" {
+				unmapped++
+			}
+		}
+		fmt.Fprintf(&b, "\n  %s.%s: %d unmapped columns", selected.Schema, selected.Table, unmapped)
+	}
 	b.WriteString("\n")
-	b.WriteString(helpStyle.Render("  up/dn navigate  |  enter pick faker  |  x clear  |  a auto-select LLM  |  q back"))
+	b.WriteString(helpStyle.Render("  up/dn navigate  |  enter pick faker  |  y copy mapped columns (TSV)  |  x clear  |  a auto-select LLM  |  q back"))
 	return b.String()
 }
 
@@ -809,6 +820,19 @@ func (m tuiModel) updateFakeData(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	}
 
 	switch msg.String() {
+	case "y":
+		var b strings.Builder
+		w := csv.NewWriter(&b)
+		w.Comma = '\t'
+		w.Write([]string{"schema", "table", "column"})
+		for _, entry := range m.fakeDataEntries {
+			if entry.FunctionName != "" {
+				w.Write([]string{entry.Schema, entry.Table, entry.Column})
+			}
+		}
+		w.Flush()
+		m.status = "Sent mapped columns to clipboard"
+		return m, tea.SetClipboard(b.String())
 	case keyCtrlC, "q":
 		m.screen = tuiScreenForm
 		m.syncFakeDataIntoConfig()
@@ -1036,6 +1060,7 @@ func loadSchemaCmd(ctx context.Context, cfg config) tea.Cmd {
 				selector := buildSelector(tbl.Schema, tbl.Name, col.Name)
 				entry := tuiFakeDataEntry{
 					Selector: selector,
+					Schema:   tbl.Schema, Table: tbl.Name, Column: col.Name,
 					Display:  tbl.Schema + "." + tbl.Name + "." + col.Name,
 					TypeName: fakerTypeName(col),
 				}
